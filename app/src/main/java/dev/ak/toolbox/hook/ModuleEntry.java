@@ -56,7 +56,7 @@ public final class ModuleEntry implements IXposedHookLoadPackage {
             } else if ("com.tencent.mm".equals(param.packageName) || "com.eg.android.AlipayGphone".equals(param.packageName)) {
                 safely("付款码页面识别", () -> PaymentPageHooks.install(param));
             } else if ("com.miui.screenshot".equals(param.packageName)) {
-                ScreenshotHooks.install(param.classLoader);
+                ScreenshotHooks.install(param);
             } else if ("miui.systemui.plugin".equals(param.packageName)) {
                 installPlugin(param.classLoader);
             } else {
