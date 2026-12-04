@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="toolbox_background">#101521</color>
+    <color name="toolbox_surface">#191F2C</color>
+    <color name="toolbox_text">#EDF3FF</color>
+    <color name="toolbox_muted">#A9B7CC</color>
+    <color name="toolbox_accent">#91ADFF</color>
+    <color name="toolbox_on_accent">#11203E</color>
+    <color name="toolbox_soft">#223152</color>
+    <color name="toolbox_border">#303D52</color>
+    <color name="toolbox_divider">#283549</color>
+    <color name="toolbox_success">#69D993</color>
+    <color name="toolbox_unchecked">#8D9DB5</color>
+    <color name="toolbox_switch_off">#4B5B73</color>
+    <color name="toolbox_switch_thumb_disabled">#718099</color>
+</resources>

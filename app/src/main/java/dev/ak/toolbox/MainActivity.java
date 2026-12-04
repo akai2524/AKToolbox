@@ -7,12 +7,10 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
-import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Insets;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
-import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -38,12 +36,11 @@ public final class MainActivity extends Activity {
         Thread t = new Thread(r, "AK-root-check"); t.setDaemon(true); return t;
     });
 
-    private int background, surface, ink, muted, accent, soft, divider, greenDot;
-    private int cardBorder, softBorder;
+    private ToolboxUi ui;
     private View fixedHeader;
     private View headerDivider;
     private LinearLayout body;
-    private TextView statusBadgeText, screenTimeCountText;
+    private TextView statusText, screenTimeCountText;
     private View statusDot;
     private Switch googleTileSwitch, hideLauncher;
     private final Map<String, Switch> options = new HashMap<>();
@@ -55,39 +52,28 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        boolean dark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
-            == Configuration.UI_MODE_NIGHT_YES;
-
-        background = Color.parseColor(dark ? "#0D0E11" : "#F6F8FA");
-        surface = Color.parseColor(dark ? "#16181D" : "#FFFFFF");
-        cardBorder = Color.parseColor(dark ? "#262B35" : "#E5E7EB");
-        ink = Color.parseColor(dark ? "#F2F4F8" : "#111827");
-        muted = Color.parseColor(dark ? "#878F9E" : "#6B7280");
-        accent = Color.parseColor("#0064EB");
-        soft = Color.parseColor(dark ? "#191D24" : "#EBF0F8");
-        softBorder = Color.parseColor(dark ? "#2A303C" : "#D7E1F0");
-        divider = Color.parseColor(dark ? "#1E222A" : "#F3F4F6");
-        greenDot = Color.parseColor(dark ? "#30D158" : "#34C759");
+        ui = new ToolboxUi(this);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(background);
+        root.setBackgroundColor(ui.background);
 
         fixedHeader = setupFixedHeader();
         root.addView(fixedHeader, new LinearLayout.LayoutParams(-1, -2));
 
         headerDivider = new View(this);
-        headerDivider.setBackgroundColor(cardBorder);
+        headerDivider.setBackgroundColor(ui.divider);
         headerDivider.setVisibility(View.INVISIBLE);
-        root.addView(headerDivider, new LinearLayout.LayoutParams(-1, dp(1)));
+        root.addView(headerDivider, new LinearLayout.LayoutParams(-1, ui.dp(1)));
 
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(background);
+        scroll.setBackgroundColor(ui.background);
         scroll.setClipToPadding(false);
 
+        int pageMargin = ui.dp(ToolboxUi.PAGE_MARGIN);
         body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(dp(16), dp(12), dp(16), dp(32));
+        body.setPadding(pageMargin, ui.dp(12), pageMargin, ui.dp(32));
         scroll.addView(body, new ScrollView.LayoutParams(-1, -2));
 
         LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(-1, 0, 1f);
@@ -95,44 +81,43 @@ public final class MainActivity extends Activity {
         setContentView(root);
 
         scroll.setOnScrollChangeListener((v, scrollX, scrollY, oldScrollX, oldScrollY) -> {
-            headerDivider.setVisibility(scrollY > dp(2) ? View.VISIBLE : View.INVISIBLE);
+            headerDivider.setVisibility(scrollY > ui.dp(2) ? View.VISIBLE : View.INVISIBLE);
         });
 
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-            fixedHeader.setPadding(dp(20) + bars.left, bars.top + dp(12), dp(20) + bars.right, dp(12));
-            body.setPadding(dp(16) + bars.left, dp(12), dp(16) + bars.right, bars.bottom + dp(32));
+            int left = pageMargin + bars.left;
+            int right = pageMargin + bars.right;
+            fixedHeader.setPadding(left, bars.top + ui.dp(12), right, ui.dp(12));
+            body.setPadding(left, ui.dp(12), right, bars.bottom + ui.dp(32));
             return insets;
         });
 
-        // 1. 系统与服务
         section("系统与服务");
-        LinearLayout systemCard = card();
-        googleTileSwitch = switchRow(systemCard, "Google 服务磁贴", isGoogleTileEnabled(), (v, checked) -> {
+        LinearLayout systemCard = ui.card();
+        googleTileSwitch = ui.switchRow(systemCard, "Google 服务磁贴", isGoogleTileEnabled(), (v, checked) -> {
             if (rendering) return;
             setGoogleTileEnabled(checked);
             if (checked) {
                 addGoogleTile();
             }
         });
-        addDivider(systemCard);
+        ui.addDivider(systemCard);
         screenTimeCountText = arrowRow(systemCard, "隐藏屏幕时间应用", "", v ->
             startActivity(new Intent(this, ScreenTimeFilterActivity.class)));
-        body.addView(systemCard, spaced(0, 0, 0, 16));
+        body.addView(systemCard, spaced(0, 0, 0, 20));
 
-        // 2. 背屏
         section("背屏");
-        LinearLayout rearCard = card();
+        LinearLayout rearCard = ui.card();
         option(rearCard, Options.REAR_PAYMENT, "付款码背屏投送");
-        addDivider(rearCard);
+        ui.addDivider(rearCard);
         option(rearCard, Options.REAR_TRANSIT, "乘车码背屏投送");
-        body.addView(rearCard, spaced(0, 0, 0, 16));
+        body.addView(rearCard, spaced(0, 0, 0, 20));
 
-        // 3. 界面交互
         section("界面交互");
-        LinearLayout uiCard = card();
+        LinearLayout uiCard = ui.card();
         // 第三方输入法全面屏优化（底部切换栏开关跟随本选项并隐藏）
-        Switch imeSwitch = switchRow(uiCard, "第三方输入法全面屏优化", Options.enabled(this, Options.THIRD_PARTY_IME), (v, checked) -> {
+        Switch imeSwitch = ui.switchRow(uiCard, "第三方输入法全面屏优化", Options.enabled(this, Options.THIRD_PARTY_IME), (v, checked) -> {
             if (rendering || !connected) return;
             BridgeClient.send(this, BridgeClient.SET_OPTION,
                 new Intent().putExtra("key", Options.THIRD_PARTY_IME).putExtra("value", checked), this::showResult);
@@ -141,17 +126,17 @@ public final class MainActivity extends Activity {
         });
         options.put(Options.THIRD_PARTY_IME, imeSwitch);
         imeSwitch.setEnabled(false);
-        addDivider(uiCard);
+        ui.addDivider(uiCard);
 
         option(uiCard, Options.HEADSET_SOUND, "耳机音效自动切换");
-        addDivider(uiCard);
+        ui.addDivider(uiCard);
         option(uiCard, Options.COPY, "截图自动复制");
-        addDivider(uiCard);
+        ui.addDivider(uiCard);
         option(uiCard, Options.HIDE_STATUS, "截图隐藏状态栏");
-        addDivider(uiCard);
+        ui.addDivider(uiCard);
 
         // 通知中心天气（天气跟随城市默认开启并隐藏独立选项）
-        Switch weatherSwitch = switchRow(uiCard, "通知中心天气", Options.enabled(this, Options.WEATHER), (v, checked) -> {
+        Switch weatherSwitch = ui.switchRow(uiCard, "通知中心天气", Options.enabled(this, Options.WEATHER), (v, checked) -> {
             if (rendering || !connected) return;
             BridgeClient.send(this, BridgeClient.SET_OPTION,
                 new Intent().putExtra("key", Options.WEATHER).putExtra("value", checked), this::showResult);
@@ -162,15 +147,14 @@ public final class MainActivity extends Activity {
         });
         options.put(Options.WEATHER, weatherSwitch);
         weatherSwitch.setEnabled(false);
-        addDivider(uiCard);
+        ui.addDivider(uiCard);
 
         option(uiCard, Options.HIDE_EDIT, "隐藏控制中心编辑按钮");
-        body.addView(uiCard, spaced(0, 0, 0, 16));
+        body.addView(uiCard, spaced(0, 0, 0, 20));
 
-        // 4. 管理与系统
         section("管理与系统");
-        LinearLayout manageCard = card();
-        hideLauncher = switchRow(manageCard, "隐藏桌面图标", isLauncherHidden(), (v, checked) -> {
+        LinearLayout manageCard = ui.card();
+        hideLauncher = ui.switchRow(manageCard, "隐藏桌面图标", isLauncherHidden(), (v, checked) -> {
             if (updatingLauncher) return;
             try {
                 getPackageManager().setComponentEnabledSetting(launcherComponent(),
@@ -184,49 +168,50 @@ public final class MainActivity extends Activity {
                 toast("无法修改桌面图标状态，请重试");
             }
         });
-        addDivider(manageCard);
+        ui.addDivider(manageCard);
         arrowRow(manageCard, "重启系统界面", "", v -> restartSystemUi());
-        addDivider(manageCard);
+        ui.addDivider(manageCard);
         arrowRow(manageCard, "LSPosed 模块管理器", "", v -> openManager());
-        addDivider(manageCard);
+        ui.addDivider(manageCard);
         arrowRow(manageCard, "Root 管理器", "", v -> openRootManager());
-        body.addView(manageCard, spaced(0, 0, 0, 16));
+        body.addView(manageCard);
     }
 
     private View setupFixedHeader() {
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setBackgroundColor(background);
-        header.setPadding(dp(20), dp(12), dp(20), dp(12));
+        header.setBackgroundColor(ui.background);
+        int pageMargin = ui.dp(ToolboxUi.PAGE_MARGIN);
+        header.setPadding(pageMargin, ui.dp(12), pageMargin, ui.dp(12));
 
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
-        TextView title = text("AK工具箱", 24, ink);
+        TextView title = ui.text("AK工具箱", 24, ui.ink);
         title.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
+        title.setAccessibilityHeading(true);
         titles.addView(title);
 
-        TextView subtitle = text(getDeviceModel() + " · " + getOsVersion(), 12, muted);
+        TextView subtitle = ui.text(getDeviceModel() + " · " + getOsVersion(), 12, ui.muted);
         titles.addView(subtitle, spaced(0, 4, 0, 0));
         header.addView(titles, new LinearLayout.LayoutParams(0, -2, 1));
 
-        LinearLayout badge = new LinearLayout(this);
-        badge.setOrientation(LinearLayout.HORIZONTAL);
-        badge.setGravity(Gravity.CENTER_VERTICAL);
-        badge.setPadding(dp(10), dp(5), dp(12), dp(5));
-        badge.setBackground(round(soft, 14, softBorder, dp(1)));
+        LinearLayout status = new LinearLayout(this);
+        status.setOrientation(LinearLayout.HORIZONTAL);
+        status.setGravity(Gravity.CENTER_VERTICAL);
+        status.setPaddingRelative(ui.dp(12), 0, 0, 0);
 
         statusDot = new View(this);
-        statusDot.setBackground(round(muted, 4));
-        LinearLayout.LayoutParams dotParams = new LinearLayout.LayoutParams(dp(7), dp(7));
-        dotParams.rightMargin = dp(6);
-        badge.addView(statusDot, dotParams);
+        statusDot.setBackground(ui.round(ui.muted, 4));
+        LinearLayout.LayoutParams dotParams = new LinearLayout.LayoutParams(ui.dp(7), ui.dp(7));
+        dotParams.setMarginEnd(ui.dp(6));
+        status.addView(statusDot, dotParams);
 
-        statusBadgeText = text("检查中", 12, muted);
-        statusBadgeText.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        badge.addView(statusBadgeText);
+        statusText = ui.text("检查中", 12, ui.muted);
+        statusText.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        status.addView(statusText);
 
-        header.addView(badge);
+        header.addView(status);
         return header;
     }
 
@@ -287,7 +272,7 @@ public final class MainActivity extends Activity {
     }
 
     private void option(LinearLayout group, String key, String label) {
-        Switch control = switchRow(group, label, Options.enabled(this, key), (v, checked) -> {
+        Switch control = ui.switchRow(group, label, Options.enabled(this, key), (v, checked) -> {
             if (rendering || !connected) return;
             BridgeClient.send(this, BridgeClient.SET_OPTION,
                 new Intent().putExtra("key", key).putExtra("value", checked), this::showResult);
@@ -300,13 +285,13 @@ public final class MainActivity extends Activity {
         if (isFinishing() || isDestroyed()) return;
         connected = result.getBooleanExtra("connected", false);
         if (connected) {
-            statusDot.setBackground(round(greenDot, 4));
-            statusBadgeText.setText("已激活");
-            statusBadgeText.setTextColor(greenDot);
+            statusDot.setBackground(ui.round(ui.success, 4));
+            statusText.setText("已激活");
+            statusText.setTextColor(ui.success);
         } else {
-            statusDot.setBackground(round(muted, 4));
-            statusBadgeText.setText("未连接");
-            statusBadgeText.setTextColor(muted);
+            statusDot.setBackground(ui.round(ui.muted, 4));
+            statusText.setText("未连接");
+            statusText.setTextColor(ui.muted);
         }
 
         rendering = true;
@@ -375,15 +360,15 @@ public final class MainActivity extends Activity {
         rootNoticeOpen = true;
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(22), dp(22), dp(22), dp(18));
-        panel.setBackground(round(surface, 20));
+        panel.setPadding(ui.dp(20), ui.dp(20), ui.dp(20), ui.dp(20));
+        panel.setBackground(ui.outline(16));
 
-        TextView title = text("请授予 Root 权限", 19, ink);
+        TextView title = ui.text("请授予 Root 权限", 20, ui.ink);
         title.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         panel.addView(title, spaced(0, 0, 0, 8));
 
-        TextView detail = text("部分高级操作需要 Root 授权。请在 KernelSU 或其他 Root 管理器中为 AK工具箱开启超级用户权限。", 13, muted);
-        detail.setLineSpacing(dp(2), 1f);
+        TextView detail = ui.text("部分高级操作需要 Root 授权。请在 KernelSU 或其他 Root 管理器中为 AK工具箱开启超级用户权限。", 13, ui.muted);
+        detail.setLineSpacing(ui.dp(2), 1f);
         panel.addView(detail, spaced(0, 0, 0, 16));
 
         Button open = rootDialogButton("打开 Root 管理器", true);
@@ -394,9 +379,9 @@ public final class MainActivity extends Activity {
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams left = new LinearLayout.LayoutParams(0, -2, 1);
-        left.rightMargin = dp(4);
+        left.setMarginEnd(ui.dp(4));
         LinearLayout.LayoutParams right = new LinearLayout.LayoutParams(0, -2, 1);
-        right.leftMargin = dp(4);
+        right.setMarginStart(ui.dp(4));
         actions.addView(authorized, left);
         actions.addView(later, right);
         panel.addView(actions, new LinearLayout.LayoutParams(-1, -2));
@@ -412,7 +397,7 @@ public final class MainActivity extends Activity {
         dialog.setOnShowListener(ignored -> {
             if (dialog.getWindow() == null) return;
             dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            int width = Math.min(getResources().getDisplayMetrics().widthPixels - dp(32), dp(380));
+            int width = Math.min(getResources().getDisplayMetrics().widthPixels - ui.dp(40), ui.dp(380));
             dialog.getWindow().setLayout(width, -2);
         });
         dialog.show();
@@ -423,9 +408,9 @@ public final class MainActivity extends Activity {
         control.setText(label);
         control.setTextSize(14);
         control.setAllCaps(false);
-        control.setMinHeight(dp(44));
-        control.setTextColor(primary ? Color.WHITE : accent);
-        control.setBackground(round(primary ? accent : soft, 12));
+        control.setMinHeight(ui.dp(48));
+        control.setTextColor(primary ? ui.onAccent : ui.accent);
+        control.setBackground(ui.round(primary ? ui.accent : ui.soft, 12));
         control.setStateListAnimator(null);
         control.setElevation(0);
         return control;
@@ -443,98 +428,35 @@ public final class MainActivity extends Activity {
     }
 
     private void section(String title) {
-        TextView heading = text(title, 13, muted);
-        heading.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-        body.addView(heading, spaced(4, 4, 4, 8));
-    }
-
-    private LinearLayout card() {
-        LinearLayout view = new LinearLayout(this);
-        view.setOrientation(LinearLayout.VERTICAL);
-        view.setBackground(round(surface, 16, cardBorder, dp(1)));
-        return view;
-    }
-
-    private Switch switchRow(LinearLayout group, String title, boolean checked, android.widget.CompoundButton.OnCheckedChangeListener listener) {
-        LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(16), dp(12), dp(16), dp(12));
-        row.setMinimumHeight(dp(52));
-
-        TextView label = text(title, 15, ink);
-        row.addView(label, new LinearLayout.LayoutParams(0, -2, 1));
-
-        Switch control = new Switch(this);
-        control.setChecked(checked);
-        control.setShowText(false);
-        if (listener != null) control.setOnCheckedChangeListener(listener);
-        row.addView(control);
-
-        row.setOnClickListener(v -> { if (control.isEnabled()) control.setChecked(!control.isChecked()); });
-        group.addView(row, new LinearLayout.LayoutParams(-1, -2));
-        return control;
+        body.addView(ui.heading(title), spaced(4, 4, 4, 8));
     }
 
     private TextView arrowRow(LinearLayout group, String title, String value, View.OnClickListener onClick) {
-        LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(16), dp(12), dp(16), dp(12));
-        row.setMinimumHeight(dp(52));
-
-        TextView label = text(title, 15, ink);
+        LinearLayout row = ui.settingsRow();
+        TextView label = ui.text(title, 14, ui.ink);
+        label.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         row.addView(label, new LinearLayout.LayoutParams(0, -2, 1));
 
-        TextView valueView = text(value, 13, muted);
-        valueView.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        TextView valueView = ui.text(value, 12, ui.muted);
+        valueView.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         row.addView(valueView, new LinearLayout.LayoutParams(-2, -2));
 
-        TextView arrow = text("›", 18, muted);
-        arrow.setPadding(dp(6), 0, 0, dp(1));
+        TextView arrow = ui.text("›", 20, ui.muted);
+        arrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        arrow.setPaddingRelative(ui.dp(8), 0, 0, ui.dp(1));
         row.addView(arrow, new LinearLayout.LayoutParams(-2, -2));
 
-        if (onClick != null) row.setOnClickListener(onClick);
+        row.setOnClickListener(onClick);
         group.addView(row, new LinearLayout.LayoutParams(-1, -2));
         return valueView;
     }
 
-    private void addDivider(LinearLayout group) {
-        View line = new View(this);
-        line.setBackgroundColor(divider);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(1));
-        params.leftMargin = dp(16);
-        params.rightMargin = dp(16);
-        group.addView(line, params);
-    }
-
-    private TextView text(String value, float size, int color) {
-        TextView view = new TextView(this);
-        view.setText(value);
-        view.setTextSize(size);
-        view.setTextColor(color);
-        return view;
-    }
-
-    private GradientDrawable round(int color, int radius) {
-        return round(color, radius, 0, 0);
-    }
-
-    private GradientDrawable round(int color, int radius, int strokeColor, int strokeWidth) {
-        GradientDrawable shape = new GradientDrawable();
-        shape.setColor(color);
-        shape.setCornerRadius(dp(radius));
-        if (strokeWidth > 0 && strokeColor != 0) {
-            shape.setStroke(strokeWidth, strokeColor);
-        }
-        return shape;
-    }
-
     private LinearLayout.LayoutParams spaced(int left, int top, int right, int bottom) {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-        params.setMargins(dp(left), dp(top), dp(right), dp(bottom));
+        params.setMargins(ui.dp(left), ui.dp(top), ui.dp(right), ui.dp(bottom));
         return params;
     }
 
-    private int dp(float value) { return Math.round(value * getResources().getDisplayMetrics().density); }
     private void toast(String value) { Toast.makeText(this, value, Toast.LENGTH_SHORT).show(); }
 
     private static String getDeviceModel() {

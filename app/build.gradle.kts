@@ -7,8 +7,8 @@ android {
         applicationId = "dev.ak.toolbox"
         minSdk = 35
         targetSdk = 37
-        versionCode = 39
-        versionName = "0.2.1"
+        versionCode = 42
+        versionName = "0.2.4"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
