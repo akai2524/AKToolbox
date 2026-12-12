@@ -27,20 +27,21 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import dev.ak.toolbox.charge.ChargeBackend;
 import dev.ak.toolbox.core.RootAccessCheck;
 
 public final class MainActivity extends Activity {
     private static final String PREFS_NAME = "ak_toolbox_ui_prefs";
     private static final String PREF_GOOGLE_TILE = "google_tile_enabled";
-    private static final ExecutorService ROOT_CHECK = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "AK-root-check"); t.setDaemon(true); return t;
+    private static final ExecutorService SETTINGS_WORKER = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "AK-settings"); t.setDaemon(true); return t;
     });
 
     private ToolboxUi ui;
     private View fixedHeader;
     private View headerDivider;
     private LinearLayout body;
-    private TextView statusText, screenTimeCountText;
+    private TextView statusText, screenTimeCountText, temperatureStatusText;
     private View statusDot;
     private Switch googleTileSwitch, hideLauncher;
     private final Map<String, Switch> options = new HashMap<>();
@@ -48,6 +49,7 @@ public final class MainActivity extends Activity {
     private boolean legacyRestoreAttempted;
     private boolean rootNoticeOpen, rootReady;
     private boolean updatingLauncher;
+    private boolean temperatureActionRunning;
     private int rootCheckSequence;
 
     @Override public void onCreate(Bundle savedInstanceState) {
@@ -105,6 +107,8 @@ public final class MainActivity extends Activity {
         ui.addDivider(systemCard);
         screenTimeCountText = arrowRow(systemCard, "隐藏屏幕时间应用", "", v ->
             startActivity(new Intent(this, ScreenTimeFilterActivity.class)));
+        ui.addDivider(systemCard);
+        temperatureStatusText = arrowRow(systemCard, "温控设置", "", v -> openTemperatureControl(false));
         body.addView(systemCard, spaced(0, 0, 0, 20));
 
         section("背屏");
@@ -257,7 +261,7 @@ public final class MainActivity extends Activity {
     private void checkRootAccess() {
         int request = ++rootCheckSequence;
         rootReady = false;
-        ROOT_CHECK.execute(() -> {
+        SETTINGS_WORKER.execute(() -> {
             RootAccessCheck.Result result = RootAccessCheck.check(new String[] { "su", "-c", "id -u" }, 4000);
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed() || request != rootCheckSequence) return;
@@ -354,6 +358,45 @@ public final class MainActivity extends Activity {
         Intent intent = getPackageManager().getLaunchIntentForPackage("org.lsposed.manager");
         if (intent == null) toast("请从 LSPosed 通知或桌面快捷方式打开管理器");
         else startActivity(intent);
+    }
+
+    private void openTemperatureControl(boolean enable) {
+        if (temperatureActionRunning) return;
+        temperatureActionRunning = true;
+        temperatureStatusText.setText(enable ? "正在启用" : "正在连接");
+        Context appContext = getApplicationContext();
+        SETTINGS_WORKER.execute(() -> {
+            ChargeBackend.Result state = enable ? ChargeBackend.enable(appContext) : ChargeBackend.open(appContext);
+            runOnUiThread(() -> {
+                temperatureActionRunning = false;
+                if (isFinishing() || isDestroyed()) return;
+                temperatureStatusText.setText("");
+                switch (state) {
+                    case READY -> startActivity(new Intent(this, dev.ak.toolbox.charge.SettingsActivity.class));
+                    case SETUP_REQUIRED, LEGACY_CONFLICT -> showTemperatureSetup();
+                    case MIGRATED -> showTemperatureMessage("已有充电设置和已完成的记录已复制。请在 KernelSU 移除旧的「亮屏快充」模块并重启，再回到温控设置启用后台。");
+                    case UNSUPPORTED -> showTemperatureMessage("这套温控后台适用于使用 KernelSU 的小米 17 Pro。");
+                    case ERROR, UPGRADE_REQUIRED -> showTemperatureMessage("温控后台未就绪。请确认 KernelSU 已为 AK工具箱授予 Root 权限，然后重试。");
+                }
+            });
+        });
+    }
+
+    private void showTemperatureSetup() {
+        new AlertDialog.Builder(this)
+            .setTitle("启用温控后台")
+            .setMessage("后台通过 KernelSU 随手机开机启动，可在温控设置中停用。如果旧模块还在，会先复制设置和已完成的充电记录。")
+            .setPositiveButton("启用后台", (dialog, which) -> openTemperatureControl(true))
+            .setNegativeButton("取消", null)
+            .show();
+    }
+
+    private void showTemperatureMessage(String message) {
+        new AlertDialog.Builder(this)
+            .setTitle("温控设置")
+            .setMessage(message)
+            .setPositiveButton("知道了", null)
+            .show();
     }
 
     private void showRootReminder() {

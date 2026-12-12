@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="charge_notification_text">#536170</color>
+    <color name="charge_notification_detail_text">#172337</color>
+    <color name="charge_notification_selected_text">#2455A1</color>
+    <color name="charge_notification_selected_fill">#DCE8FF</color>
+    <color name="charge_notification_surface">#FFFFFF</color>
+    <color name="charge_notification_border">#E1E5EA</color>
+    <color name="charge_notification_press">#242455A1</color>
+
+    <style name="ChargeNotificationModeFill">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_margin">3dp</item>
+        <item name="android:background">@drawable/charge_notification_selected</item>
+        <item name="android:importantForAccessibility">no</item>
+        <item name="android:visibility">gone</item>
+    </style>
+
+    <style name="ChargeNotificationModeFace">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:padding">3dp</item>
+        <item name="android:importantForAccessibility">noHideDescendants</item>
+    </style>
+
+    <style name="ChargeNotificationModeLabel">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textColor">@color/charge_notification_text</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+
+    <style name="ChargeNotificationModeButton">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:background">@drawable/charge_notification_press</item>
+        <item name="android:backgroundTint">@null</item>
+        <item name="android:importantForAccessibility">yes</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">0dp</item>
+        <item name="android:padding">0dp</item>
+        <item name="android:stateListAnimator">@null</item>
+    </style>
+</resources>

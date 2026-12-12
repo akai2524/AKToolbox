@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="48dp"
+    android:background="@drawable/charge_notification_group"
+    android:forceDarkAllowed="false"
+    android:orientation="horizontal"
+    android:divider="@drawable/charge_notification_separator"
+    android:dividerPadding="15dp"
+    android:showDividers="middle">
+
+    <include layout="@layout/charge_notification_modes" />
+</LinearLayout>

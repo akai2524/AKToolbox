@@ -2,6 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <permission android:name="dev.ak.toolbox.permission.CONTROL" android:protectionLevel="signature" />
     <uses-permission android:name="dev.ak.toolbox.permission.CONTROL" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
     <queries>
         <package android:name="org.lsposed.manager" />
@@ -43,6 +44,15 @@
             </intent-filter>
         </activity-alias>
         <activity android:name=".ScreenTimeFilterActivity" android:exported="false" />
+        <activity android:name=".charge.SettingsActivity" android:exported="false"
+            android:theme="@style/ChargeTheme" />
+        <activity android:name=".charge.ChargingHistoryActivity" android:exported="false"
+            android:theme="@style/ChargeTheme" />
+        <receiver android:name=".charge.CableReceiver" android:directBootAware="true"
+            android:exported="true" android:permission="android.permission.DUMP" />
+        <receiver android:name=".charge.ModeReceiver" android:exported="false" />
+        <provider android:name=".charge.CableEventProvider" android:authorities="${applicationId}.charge.events"
+            android:directBootAware="true" android:exported="true" android:permission="android.permission.DUMP" />
         <provider android:name=".ScreenTimeFilterProvider"
             android:authorities="dev.ak.toolbox.screentimefilter" android:exported="true" />
         <service android:name=".GappsTileService" android:label="Google服务" android:icon="@drawable/ic_google_g"

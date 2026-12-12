@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <FrameLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1">
+
+        <ImageView
+            android:id="@+id/charge_notification_slow_fill"
+            style="@style/ChargeNotificationModeFill" />
+
+        <FrameLayout
+            android:id="@+id/charge_notification_slow_face"
+            style="@style/ChargeNotificationModeFace" />
+
+        <Button
+            android:id="@+id/charge_notification_slow"
+            style="@style/ChargeNotificationModeButton" />
+    </FrameLayout>
+
+    <FrameLayout
+        android:id="@+id/charge_notification_stock_slot"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1">
+
+        <ImageView
+            android:id="@+id/charge_notification_stock_fill"
+            style="@style/ChargeNotificationModeFill" />
+
+        <FrameLayout
+            android:id="@+id/charge_notification_stock_face"
+            style="@style/ChargeNotificationModeFace" />
+
+        <Button
+            android:id="@+id/charge_notification_stock"
+            style="@style/ChargeNotificationModeButton" />
+    </FrameLayout>
+
+    <FrameLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1">
+
+        <ImageView
+            android:id="@+id/charge_notification_fast_fill"
+            style="@style/ChargeNotificationModeFill" />
+
+        <FrameLayout
+            android:id="@+id/charge_notification_fast_face"
+            style="@style/ChargeNotificationModeFace" />
+
+        <Button
+            android:id="@+id/charge_notification_fast"
+            style="@style/ChargeNotificationModeButton" />
+    </FrameLayout>
+</merge>
