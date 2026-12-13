@@ -735,10 +735,17 @@ public final class SettingsActivity extends Activity {
                 }
                 Map<String, String> values = status.values();
                 String session = values.get("session");
-                if (ModuleControl.validSession(session)
-                        && (ChargeNotifications.wasDisconnected(this, session)
-                        || (!cableSession.isEmpty() && !session.equals(cableSession)))) {
-                    nextActualStatusAt = SystemClock.uptimeMillis() + STATUS_REFRESH_MS;
+                if (ModuleControl.validSession(session)) {
+                    if (ChargeNotifications.wasDisconnected(this, session)) {
+                        nextActualStatusAt = SystemClock.uptimeMillis() + STATUS_REFRESH_MS;
+                        return;
+                    }
+                    if (!session.equals(cableSession)) {
+                        showModuleSnapshot(values, notificationRevision, true);
+                        return;
+                    }
+                } else if (!cableSession.isEmpty() && "backend_unavailable".equals(values.get("state"))) {
+                    showModuleSnapshot(values, notificationRevision, true);
                     return;
                 }
                 showActualStatus(values);
@@ -972,7 +979,12 @@ public final class SettingsActivity extends Activity {
         long revision = ChargeNotifications.revision();
         long requestedCable = cableRevision;
         SETTINGS_WORKER.execute(() -> {
-            ModuleControl.Result status = ModuleControl.status(this);
+            ModuleControl.Result result = ModuleControl.status(this);
+            if (showActual && result.success && "backend_unavailable".equals(result.values().get("state"))
+                    && ChargeBackend.open(getApplicationContext()) == ChargeBackend.Result.READY) {
+                result = ModuleControl.status(this);
+            }
+            ModuleControl.Result status = result;
             runOnUiThread(() -> applyStatus(status, false, showActual, revision, requestedCable, null));
         });
     }
@@ -1125,6 +1137,7 @@ public final class SettingsActivity extends Activity {
         String detail = stateReason(reason);
         switch (state) {
             case "idle": return "未接入有线充电器";
+            case "backend_unavailable": return "温控后台未就绪，点右上角刷新重试";
             case "slow":
                 if ("slow_gear_fallback".equals(reason)) {
                     return "厂商低档限流\n" + detail;

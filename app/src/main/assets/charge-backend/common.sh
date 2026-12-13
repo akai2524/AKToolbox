@@ -1,5 +1,8 @@
 CHARGE_ROOT=/data/adb/ak_toolbox/charge
 DATA=$CHARGE_ROOT/data
+WORKER_READY=$DATA/worker_ready
+ENGINE_VERSION=${MODDIR##*/engine-}
+BUSYBOX=/data/adb/ksu/bin/busybox
 TOOLBOX_PACKAGE=dev.ak.toolbox
 BATTERY=/sys/class/power_supply/battery
 USB=/sys/class/power_supply/usb
@@ -8,9 +11,13 @@ THERMAL=$CHARGER/charger_thermal
 
 umask 077
 
+log_backend() {
+    /system/bin/log -p "$1" -t ScreenOnCharge "$2"
+}
+
 log_warning() {
     backend_enabled || return 0
-    /system/bin/log -p w -t ScreenOnCharge "$1"
+    log_backend w "$1"
 }
 
 is_pandora() {
@@ -27,6 +34,39 @@ backend_enabled() {
     [ -f "$CHARGE_ROOT/enabled" ] && [ ! -e "$DATA/stopping" ] && ! legacy_module_present || return 1
     IFS= read -r active 2>/dev/null < "$CHARGE_ROOT/active_engine" || return 1
     uint "$active" && [ "$MODDIR" = "$CHARGE_ROOT/engine-$active" ]
+}
+
+backend_process_matches() {
+    local pid="$1" script="$2" args
+    uint "$pid" && [ "$pid" -gt 1 ] && kill -0 "$pid" 2>/dev/null || return 1
+    args=$(tr '\000' '\n' 2>/dev/null < "/proc/$pid/cmdline") || return 1
+    case "$args" in
+        "$BUSYBOX
+sh
+$script"|"busybox
+sh
+$script"|"sh
+$script"|"/system/bin/sh
+$script") return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+backend_worker_ready() {
+    local version worker supervisor extra
+    backend_enabled && [ -r "$DATA/status" ] &&
+        IFS=' ' read -r version worker supervisor extra 2>/dev/null < "$WORKER_READY" || return 1
+    [ "$version" = "$ENGINE_VERSION" ] && [ -z "$extra" ] &&
+        backend_process_matches "$worker" "$MODDIR/daemon.sh" &&
+        backend_process_matches "$supervisor" "$MODDIR/boot-completed.sh"
+}
+
+clear_worker_ready() {
+    local version worker rest
+    IFS=' ' read -r version worker rest 2>/dev/null < "$WORKER_READY" || return 0
+    if [ "$version" = "$ENGINE_VERSION" ] && [ "$worker" = "$1" ]; then
+        rm -f "$WORKER_READY"
+    fi
 }
 
 # A failed package-manager call is distinct from a successful empty result.

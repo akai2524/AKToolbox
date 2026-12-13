@@ -41,13 +41,14 @@ case "$1" in
         printf 'threshold1=%s\nthreshold2=%s\nslow_ma=%s\nreduced_ma=%s\nsupports_stock=1\nconfig_valid=%s\n' \
             "$lower" "$upper" "$slow_ma" "$reduced_ma" "$config_valid"
         printf 'supports_charge_limit=1\ncharge_limit=%s\n' "$charge_limit"
-        if [ -r "$DATA/status" ]; then
-            cat "$DATA/status"
+        if backend_worker_ready && snapshot=$(cat "$DATA/status" 2>/dev/null); then
+            printf '%s\n' "$snapshot"
         else
-            printf 'session=\nmode=stock\nselection_source=auto\nmode_sequence=0\nstate=idle\ntemp=\n'
+            printf 'session=\nmode=stock\nselection_source=auto\nmode_sequence=0\nstate=backend_unavailable\ntemp=\nreason=backend_not_running\n'
         fi
         ;;
     mode)
+        backend_worker_ready || { echo '温控后台尚未就绪，请返回工具箱首页重新打开温控设置'; exit 1; }
         valid_token "$2" || { echo '充电会话无效'; exit 1; }
         case "$3" in slow|fast|stock) ;; *) echo '充电模式无效'; exit 1 ;; esac
         case "$(sed -n 's/^state=//p' "$DATA/status" 2>/dev/null)" in
@@ -61,6 +62,7 @@ case "$1" in
             exit 1
         fi
         revision=$(read_node /proc/sys/kernel/random/uuid) || exit 1
+        backend_worker_ready || { echo '温控后台已停止，档位没有更改'; exit 1; }
         atomic_write "$DATA/mode.$2" "$3 $revision" || { echo '无法切换充电模式'; exit 1; }
         if [ "$(read_node "$DATA/session")" != "$2" ]; then
             rm -f "$DATA/mode.$2"

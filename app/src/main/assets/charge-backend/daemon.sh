@@ -32,7 +32,7 @@ publish_status() {
     snapshot=$(printf 'session=%s\nmode=%s\nstate=%s\ntemp=%s\nreason=%s\nmode_revision=%s\nselection_source=%s\nmode_sequence=%s\nsequenced_mode=%s\nlimit_mismatch=%s\n' \
         "$session" "$mode" "$state" "$temp" "$reason" "$last_selection" \
         "$selection_source" "$mode_sequence" "$sequenced_mode" "$mismatch")
-    [ "$snapshot" = "$last_snapshot" ] && return 0
+    [ "$snapshot" = "$last_snapshot" ] && [ -r "$DATA/status" ] && return 0
     atomic_write "$DATA/status" "$snapshot" && last_snapshot=$snapshot
 }
 
@@ -597,8 +597,22 @@ if [ "$1" = cleanup ]; then
     exit "$result"
 fi
 
-trap 'close_session; publish_status; exit' INT TERM HUP
-while backend_enabled; do
+worker_cleanup() {
+    local result
+    close_session
+    publish_status
+    result=$?
+    clear_worker_ready "$$"
+    return "$result"
+}
+
+backend_process_matches "$SCREENON_SUPERVISOR_PID" "$MODDIR/boot-completed.sh" || {
+    log_warning "温控引擎 $ENGINE_VERSION 工作进程找不到监督器"
+    exit 1
+}
+trap 'worker_cleanup; exit' INT TERM
+ready=0 ready_error=0
+while backend_enabled && kill -0 "$SCREENON_SUPERVISOR_PID" 2>/dev/null; do
     charge_tick
     accepted=0
     if [ "$cable_online" = 1 ] && valid_token "$session" && [ "$state" != unsupported ]; then
@@ -610,11 +624,24 @@ while backend_enabled; do
         mode_sequence=$((mode_sequence + 1))
         sequenced_mode="$mode/$selection_source"
     fi
-    if publish_status && [ "$accepted" = 1 ] && [ "$announced_sequence" != "$mode_sequence" ]; then
-        announced_sequence=$mode_sequence
-        notify_app CONNECTED "$session" "$mode" "$selection_source" "$mode_sequence"
+    if publish_status; then
+        if [ "$ready" = 0 ]; then
+            if atomic_write "$WORKER_READY" "$ENGINE_VERSION $$ $SCREENON_SUPERVISOR_PID"; then
+                ready=1
+                log_backend i "温控引擎 $ENGINE_VERSION 已发布首个状态"
+            elif [ "$ready_error" = 0 ]; then
+                ready_error=1
+                log_warning "温控引擎 $ENGINE_VERSION 无法写入工作进程就绪标记"
+            fi
+        fi
+        if [ "$accepted" = 1 ] && [ "$announced_sequence" != "$mode_sequence" ]; then
+            announced_sequence=$mode_sequence
+            notify_app CONNECTED "$session" "$mode" "$selection_source" "$mode_sequence"
+        fi
+    elif [ "$ready_error" = 0 ]; then
+        ready_error=1
+        log_warning "温控引擎 $ENGINE_VERSION 无法写入后台状态"
     fi
     if [ -e "$DATA/owned_thermal" ]; then sleep 1; else sleep 2; fi
 done
-close_session
-publish_status
+worker_cleanup
