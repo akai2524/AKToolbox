@@ -5,10 +5,15 @@
 package dev.ak.toolbox.hook;
 
 import android.app.BroadcastOptions;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Rect;
+import android.net.Uri;
 import android.os.SystemClock;
+import android.provider.MediaStore;
 import dev.ak.toolbox.Options;
 import de.robv.android.xposed.XC_MethodHook;
 import de.robv.android.xposed.XposedBridge;
@@ -25,6 +30,8 @@ import java.util.zip.ZipFile;
 
 public final class ScreenshotHooks {
     public static final String CAPTURE = "dev.ak.toolbox.CAPTURE_STATE";
+    private static volatile Context appContext;
+    private static boolean clipboardPublishInstalled;
     private ScreenshotHooks() {}
 
     public static void install(XC_LoadPackage.LoadPackageParam param) {
@@ -62,6 +69,7 @@ public final class ScreenshotHooks {
                 XposedBridge.hookMethod(target, new XC_MethodHook() {
                     @Override protected void beforeHookedMethod(MethodHookParam p) {
                         Context context = (Context) p.args[0];
+                        if (context != null) appContext = context.getApplicationContext();
                         if (Options.enabled(context, Options.COPY)) p.setResult(false);
                     }
                 });
@@ -72,6 +80,8 @@ public final class ScreenshotHooks {
         } catch (Throwable error) {
             HookSupport.error("截屏复制 Hook", error);
         }
+
+        installClipboardPublishHook();
 
         try {
             XposedHelpers.findAndHookMethod("com.miui.screenshot.core.util.DisplayCapture", loader,
@@ -228,5 +238,56 @@ public final class ScreenshotHooks {
             .putExtra("finished", finished).putExtra("display", display)
             .putExtra("sentAt", SystemClock.uptimeMillis()).addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
         context.sendBroadcast(intent, null, BroadcastOptions.makeBasic().setShareIdentityEnabled(true).toBundle());
+    }
+
+    private static synchronized void installClipboardPublishHook() {
+        if (clipboardPublishInstalled) return;
+        try {
+            XposedHelpers.findAndHookMethod(ClipboardManager.class, "setPrimaryClip", ClipData.class,
+                new XC_MethodHook() {
+                    @Override protected void beforeHookedMethod(MethodHookParam p) {
+                        if (!(p.args[0] instanceof ClipData clip) || clip.getItemCount() == 0) return;
+                        Uri uri = clip.getItemAt(0).getUri();
+                        if (!isScreenshotMediaUri(uri)) return;
+                        Context context = resolveClipboardContext(p.thisObject);
+                        if (context == null || !Options.enabled(context, Options.COPY)) return;
+                        publishPendingMedia(context, uri);
+                    }
+                });
+            clipboardPublishInstalled = true;
+            HookSupport.log("截屏剪贴板发布 Hook 已加载");
+        } catch (Throwable error) {
+            HookSupport.error("截屏剪贴板发布 Hook", error);
+        }
+    }
+
+    private static Context resolveClipboardContext(Object clipboardManager) {
+        if (clipboardManager != null) {
+            try {
+                Object field = XposedHelpers.getObjectField(clipboardManager, "mContext");
+                if (field instanceof Context ctx) return ctx;
+            } catch (Throwable ignored) {}
+        }
+        return appContext;
+    }
+
+    private static boolean isScreenshotMediaUri(Uri uri) {
+        if (uri == null || !"content".equals(uri.getScheme())) return false;
+        String authority = uri.getAuthority();
+        if (authority == null || (!"media".equals(authority) && !authority.endsWith("@media"))) return false;
+        String path = uri.getPath();
+        return path != null && path.contains("/images/media/");
+    }
+
+    private static void publishPendingMedia(Context context, Uri uri) {
+        try {
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.MediaColumns.IS_PENDING, 0);
+            values.putNull(MediaStore.MediaColumns.DATE_EXPIRES);
+            int rows = context.getContentResolver().update(uri, values, null);
+            HookSupport.log("截屏剪贴板已提前发布媒体条目: " + uri + " (rows=" + rows + ")");
+        } catch (Throwable error) {
+            HookSupport.error("截屏剪贴板发布媒体条目", error);
+        }
     }
 }
