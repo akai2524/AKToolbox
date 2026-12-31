@@ -27,7 +27,11 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import dev.ak.toolbox.battery.BatteryMonitorService;
+import dev.ak.toolbox.battery.BatteryPrefs;
+import dev.ak.toolbox.battery.BatteryStatsActivity;
 import dev.ak.toolbox.charge.ChargeBackend;
+import dev.ak.toolbox.charge.ChargeNotifications;
 import dev.ak.toolbox.core.RootAccessCheck;
 
 public final class MainActivity extends Activity {
@@ -41,7 +45,7 @@ public final class MainActivity extends Activity {
     private View fixedHeader;
     private View headerDivider;
     private LinearLayout body;
-    private TextView statusText, screenTimeCountText, temperatureStatusText;
+    private TextView statusText, screenTimeCountText, batteryStatsStatusText, temperatureStatusText;
     private View statusDot;
     private Switch googleTileSwitch, hideLauncher;
     private final Map<String, Switch> options = new HashMap<>();
@@ -107,6 +111,9 @@ public final class MainActivity extends Activity {
         ui.addDivider(systemCard);
         screenTimeCountText = arrowRow(systemCard, "隐藏屏幕时间应用", "", v ->
             startActivity(new Intent(this, ScreenTimeFilterActivity.class)));
+        ui.addDivider(systemCard);
+        batteryStatsStatusText = arrowRow(systemCard, "电量统计", "", v ->
+            startActivity(BatteryStatsActivity.createIntent(this, BatteryStatsActivity.TAB_DISCHARGE)));
         ui.addDivider(systemCard);
         temperatureStatusText = arrowRow(systemCard, "温控设置", "", v -> openTemperatureControl(false));
         body.addView(systemCard, spaced(0, 0, 0, 20));
@@ -235,8 +242,20 @@ public final class MainActivity extends Activity {
             updatingLauncher = false;
         }
         updateScreenTimeCount();
+        updateBatteryStatsStatus();
+        ChargeNotifications.cancelLegacyNotification(this);
         checkRootAccess();
         if (!restarting) BridgeClient.send(this, BridgeClient.QUERY, null, this::showResult);
+    }
+
+    private void updateBatteryStatsStatus() {
+        boolean enabled = BatteryPrefs.isMonitorEnabled(this);
+        if (enabled && !BatteryMonitorService.isRunning()) {
+            BatteryMonitorService.start(this);
+        }
+        if (batteryStatsStatusText != null) {
+            batteryStatsStatusText.setText(enabled ? "运行中" : "");
+        }
     }
 
     private void updateScreenTimeCount() {

@@ -3,6 +3,10 @@
     <permission android:name="dev.ak.toolbox.permission.CONTROL" android:protectionLevel="signature" />
     <uses-permission android:name="dev.ak.toolbox.permission.CONTROL" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
     <queries>
         <package android:name="org.lsposed.manager" />
@@ -45,12 +49,24 @@
         </activity-alias>
         <activity android:name=".ScreenTimeFilterActivity" android:exported="false" />
         <activity android:name=".charge.SettingsActivity" android:exported="false"
-            android:theme="@style/ChargeTheme" />
+            android:theme="@style/AppTheme" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".charge.ChargingHistoryActivity" android:exported="false"
             android:theme="@style/ChargeTheme" />
+        <activity android:name=".battery.BatteryStatsActivity" android:exported="false"
+            android:theme="@style/AppTheme" />
+        <service android:name=".battery.BatteryMonitorService" android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="battery_monitor" />
+        </service>
+        <receiver android:name=".battery.BatteryBootReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
         <receiver android:name=".charge.CableReceiver" android:directBootAware="true"
             android:exported="true" android:permission="android.permission.DUMP" />
-        <receiver android:name=".charge.ModeReceiver" android:exported="false" />
         <provider android:name=".charge.CableEventProvider" android:authorities="${applicationId}.charge.events"
             android:directBootAware="true" android:exported="true" android:permission="android.permission.DUMP" />
         <provider android:name=".ScreenTimeFilterProvider"
